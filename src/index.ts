@@ -1,8 +1,7 @@
 import { ApiException, fromHono } from "chanfana";
 import { Hono } from "hono";
-import { tasksRouter } from "./endpoints/tasks/router";
 import { ContentfulStatusCode } from "hono/utils/http-status";
-import { DummyEndpoint } from "./endpoints/dummyEndpoint";
+import { InviteCreate } from "./endpoints/inviteCreate";
 
 // Start a Hono app
 const app = new Hono<{ Bindings: Env }>();
@@ -28,23 +27,44 @@ app.onError((err, c) => {
 	);
 });
 
+// Require a shared API key on every guild route
+app.use("/guilds/*", async (c, next) => {
+	const encoder = new TextEncoder();
+	const given = encoder.encode(c.req.header("X-API-Key") ?? "");
+	const expected = encoder.encode(c.env.API_KEY ?? "");
+
+	if (
+		expected.byteLength === 0 ||
+		given.byteLength !== expected.byteLength ||
+		!crypto.subtle.timingSafeEqual(given, expected)
+	) {
+		return c.json(
+			{ success: false, errors: [{ code: 4001, message: "Unauthorized" }] },
+			401,
+		);
+	}
+	await next();
+});
+
 // Setup OpenAPI registry
 const openapi = fromHono(app, {
 	docs_url: "/",
 	schema: {
 		info: {
-			title: "My Awesome API",
-			version: "2.0.0",
-			description: "This is the documentation for my awesome API.",
+			title: "vvebcore Discord Bot API",
+			version: "1.0.0",
+			description: "Creates one-time-use Discord server invites.",
 		},
 	},
 });
 
-// Register Tasks Sub router
-openapi.route("/tasks", tasksRouter);
+openapi.registry.registerComponent("securitySchemes", "apiKey", {
+	type: "apiKey",
+	in: "header",
+	name: "X-API-Key",
+});
 
-// Register other endpoints
-openapi.post("/dummy/:slug", DummyEndpoint);
+openapi.post("/guilds/:guildId/invites", InviteCreate);
 
 // Export the Hono app
 export default app;

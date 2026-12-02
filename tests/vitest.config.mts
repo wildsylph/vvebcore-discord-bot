@@ -1,12 +1,5 @@
-import path from "node:path";
-import {
-	cloudflareTest,
-	readD1Migrations,
-} from "@cloudflare/vitest-pool-workers";
+import { cloudflareTest } from "@cloudflare/vitest-pool-workers";
 import { defineConfig } from "vitest/config";
-
-const migrationsPath = path.join(__dirname, "..", "migrations");
-const migrations = await readD1Migrations(migrationsPath);
 
 export default defineConfig({
 	plugins: [
@@ -17,15 +10,13 @@ export default defineConfig({
 			miniflare: {
 				compatibilityFlags: ["experimental", "nodejs_compat"],
 				bindings: {
-					MIGRATIONS: migrations,
+					DISCORD_BOT_TOKEN: "test-bot-token",
+					API_KEY: "test-api-key",
 				},
 			},
 		}),
 	],
 	esbuild: {
 		target: "esnext",
-	},
-	test: {
-		setupFiles: ["./tests/apply-migrations.ts"],
 	},
 });
